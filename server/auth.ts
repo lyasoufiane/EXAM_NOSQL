@@ -1,10 +1,39 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
+import { DATA_DIR, IS_VERCEL } from './db';
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
-    ? process.env.SESSION_SECRET
-    : crypto.randomBytes(32).toString('hex');
+function resolveSessionSecret(): string {
+  const envSecret = process.env.SESSION_SECRET?.trim();
+  if (envSecret && envSecret.length >= 16) {
+    return envSecret;
+  }
+
+  if (IS_VERCEL) {
+    const seed =
+      process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+      process.env.VERCEL_GIT_REPO_ID ||
+      process.env.VERCEL_URL ||
+      'evaldb-vercel-runtime';
+    return crypto.createHash('sha256').update(`evaldb:${seed}`).digest('hex');
+  }
+
+  const secretFile = path.join(DATA_DIR, '.session_secret');
+  try {
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const SESSION_SECRET = resolveSessionSecret();
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -33,6 +62,10 @@ export interface StudentTokenPayload {
   role: 'student';
   attemptId: number;
   studentCode: string;
+  studentName?: string;
+  studentEmail?: string;
+  startedAt?: string;
+  deadlineAt?: string;
   exp: number;
 }
 
@@ -55,11 +88,24 @@ function signPayload(payload: SessionTokenPayload): string {
   return `${encoded}.${signature}`;
 }
 
-export function createStudentToken(attemptId: number, studentCode: string): string {
+export function createStudentToken(
+  attemptId: number,
+  studentCode: string,
+  meta?: {
+    studentName: string;
+    studentEmail: string;
+    startedAt: string;
+    deadlineAt: string;
+  }
+): string {
   return signPayload({
     role: 'student',
     attemptId,
     studentCode,
+    studentName: meta?.studentName,
+    studentEmail: meta?.studentEmail,
+    startedAt: meta?.startedAt,
+    deadlineAt: meta?.deadlineAt,
     exp: Date.now() + 1000 * 60 * 60 * 6,
   });
 }

@@ -13,13 +13,16 @@ import type {
   TeacherRecipient,
 } from '../src/shared/types';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+export const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+export const DATA_DIR = IS_VERCEL
+  ? path.join('/tmp', 'evaldb-data')
+  : path.resolve(process.cwd(), 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const DB_PATH = path.join(DATA_DIR, 'evaldb.sqlite');
 export const db = new DatabaseSync(DB_PATH);
 
-db.exec('PRAGMA journal_mode = WAL;');
+db.exec(IS_VERCEL ? 'PRAGMA journal_mode = DELETE;' : 'PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
 
 db.exec(`

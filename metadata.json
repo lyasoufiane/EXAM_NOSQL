@@ -1,0 +1,6 @@
+{
+  "name": "ÉvalDB — Contrôle QCM SQL & NoSQL",
+  "description": "Plateforme sécurisée de passation d'examen QCM à tentative unique avec surveillance anti-triche, correction instantanée et envoi des rapports de notes aux enseignants.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
